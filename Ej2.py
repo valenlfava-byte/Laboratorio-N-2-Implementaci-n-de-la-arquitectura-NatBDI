@@ -126,3 +126,49 @@ creencias_inc, intenciones_inc = reasoning_cycle(
     env, construir_libreria(contexto_entrega=[f"you are in the {otra_sala}"]), nli_model, politica_inc)
 reportar(creencias_inc, politica_inc)
 imprimir_trazas(creencias_inc, intenciones_inc)
+
+#Reporte si el agente pudo completar la tarea y el puntaje final obtenido (que se calcula sumando las recompensas
+#individuales por cada estado). Asimismo, indique la cantidad de veces que se ejecutó una
+#acción de la política de contingencia. Por último, analice las trazas de creencias y de
+#intenciones devueltas.
+
+## Ejercicio 3: Resultados y análisis
+
+### Ejecución con la librería completa
+
+#- **¿Completó la tarea?** Sí (`completed = True`).
+#- **Puntaje final:** 100 (8 + 17 + 0 + 50 + 25, más el 0 del estado inicial).
+#- **Activaciones de la política de contingencia:** 0.
+#- **Acciones ejecutadas en el entorno:** 5, que coinciden con la secuencia de referencia de ScienceWorld.
+
+### Análisis de la traza de intenciones
+
+#La traza tiene 9 intenciones: 4 submetas y 5 acciones. Comienza con la submeta principal `find a(n) non-living thing`, 
+#cuyo plan (sin contexto) se expande en `reach the non-living thing`. Esta se reemplaza por las acciones de navegación
+#(`open door to kitchen`, `go to kitchen`, `look around`) y por la submeta `take the non-living thing`, que a su vez se expande 
+#en `focus on table` y en la submeta `deliver the non-living thing`, que termina en `move table to red box`.
+
+#Cada submeta aparece una sola vez y se reemplaza por los pasos de su plan. Las submetas están siempre al final del cuerpo, 
+#por lo que la cola respeta el orden de ejecución. No aparece ninguna acción de la política de contingencia.
+
+### Análisis de la traza de creencias
+
+#Hay 6 estados: el inicial (t=0) y uno por cada acción. La ubicación pasa de `hallway` a `kitchen` en t=2, tras `go to kitchen`. 
+#La recompensa aparece de forma incremental: 8 al abrir la puerta, 17 al entrar a la cocina, 0 en `look around`, 50 al hacer `focus
+#on table` y 25 al mover la mesa a la caja roja. La suma es 100 y en el último estado `completed = True`.
+
+#Cada plan se aplicó porque el NLI consideró implicado su contexto (`you are in the hallway`, `you are in the kitchen`) a partir de
+#las creencias del agente en ese momento.
+
+### Experimento: contexto de entrega no satisfecho
+
+#Se cambió el contexto del plan `deliver the non-living thing` a una sala distinta de la cocina (`bedroom`). Al procesar esa submeta, 
+#el NLI no consideró implicado el contexto (el agente estaba en la cocina), por lo que `get_candidate_plans` devolvió una lista vacía y
+#se activó la política de contingencia **1 vez**. Eligió al azar la acción `connect sodium chloride to drawer in cupboard`, que es 
+#inválida ("No known action matches that input").
+
+#Como el fallback agrega una sola acción y no vuelve a encolar la submeta, la cola quedó vacía y el ciclo terminó. Resultado: tarea **no 
+#completada** (`completed = False`) y puntaje **75**, sin la recompensa de 25 por la entrega.
+
+#Esto muestra que la política de contingencia solo se activa cuando hay planes para la meta pero ninguno es aplicable, y que una acción
+#aleatoria rara vez resuelve la tarea.
